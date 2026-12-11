@@ -3,7 +3,7 @@
 # Usage (inside C:\triad):
 #   Set-ExecutionPolicy -Scope Process Bypass -Force
 #   .\deploy\setup-windows.ps1 -Domain your-domain.com
-# First run generates .env.local and asks you to fill TYPESAFE_API_KEY, then re-run.
+# First run generates .env.local and asks you to fill DEEPSEEK_API_KEY, then re-run.
 # NOTE: This file is ASCII-only on purpose. PowerShell 5.1 reads .ps1 as ANSI(GBK)
 # unless a BOM is present, which garbles UTF-8 comments/messages and breaks parsing.
 param(
@@ -77,7 +77,7 @@ Write-Step '3/8 Generate .env.local (fill in your key afterwards)'
 $EnvPath = Join-Path $AppDir '.env.local'
 if (-not (Test-Path $EnvPath)) {
   @"
-TYPESAFE_API_KEY=PASTE_YOUR_KEY_HERE
+DEEPSEEK_API_KEY=PASTE_YOUR_KEY_HERE
 PORT=4317
 HOST=127.0.0.1
 PUBLIC_DAILY_LIMIT=23
@@ -85,7 +85,7 @@ TRUST_PROXY=1
 "@ | Set-Content -Path $EnvPath -Encoding ascii
 }
 if ((Get-Content $EnvPath -Raw) -match 'PASTE_YOUR_KEY_HERE') {
-  Write-Host '[!] Please edit the file below, replace PASTE_YOUR_KEY_HERE with your TypeSafe key, then re-run this script.' -ForegroundColor Yellow
+  Write-Host '[!] Please edit the file below, replace PASTE_YOUR_KEY_HERE with your DeepSeek key, then re-run this script.' -ForegroundColor Yellow
   Write-Host "    $EnvPath"
   Write-Host '    Quick replace (put your key inside the quotes):'
   Write-Host "    (Get-Content `"$EnvPath`") -replace 'PASTE_YOUR_KEY_HERE','YOUR_KEY' | Set-Content `"$EnvPath`""

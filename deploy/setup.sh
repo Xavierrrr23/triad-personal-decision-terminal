@@ -4,7 +4,7 @@
 # 前置(重要):轻量服务器控制台「防火墙」放行 TCP 80 与 443;4317 保持不放行。
 # 用法(在服务器上):
 #   sudo bash deploy/setup.sh triad.example.com your@email.com
-# 首次运行会生成 .env.local 并提示你填入 TYPESAFE_API_KEY, 填好后重跑一次即可。
+# 首次运行会生成 .env.local 并提示你填入 DEEPSEEK_API_KEY, 填好后重跑一次即可。
 set -euo pipefail
 
 DOMAIN="${1:?用法: sudo bash deploy/setup.sh <域名> [邮箱]}"
@@ -62,7 +62,7 @@ fi
 echo "== 4/8 生成 .env.local (密钥需你手动填入) =="
 if [ ! -f "$APP_DIR/.env.local" ]; then
   cat > "$APP_DIR/.env.local" <<'EOF'
-TYPESAFE_API_KEY=PASTE_YOUR_KEY_HERE
+DEEPSEEK_API_KEY=PASTE_YOUR_KEY_HERE
 PORT=4317
 HOST=127.0.0.1
 PUBLIC_DAILY_LIMIT=23
@@ -72,7 +72,7 @@ fi
 chmod 600 "$APP_DIR/.env.local"
 
 if grep -q 'PASTE_YOUR_KEY_HERE' "$APP_DIR/.env.local"; then
-  echo "⚠ 请先编辑 $APP_DIR/.env.local 填入 TYPESAFE_API_KEY, 然后重新运行本脚本。"
+  echo "⚠ 请先编辑 $APP_DIR/.env.local 填入 DEEPSEEK_API_KEY, 然后重新运行本脚本。"
   echo "  快速替换: sed -i 's/PASTE_YOUR_KEY_HERE/<你的Key>/' $APP_DIR/.env.local"
   exit 0
 fi

@@ -1,16 +1,16 @@
 # 部署指南 — 阿里云轻量应用服务器(ECS 同样适用)
 
-目标架构:浏览器 → Nginx(443,HTTPS)→ 本机 Node(127.0.0.1:4317,PM2 守护)→ TypeSafe API。4317 端口永不对外。
+目标架构:浏览器 → Nginx(443,HTTPS)→ 本机 Node(127.0.0.1:4317,PM2 守护)→ DeepSeek API。4317 端口永不对外。
 
 ```mermaid
 graph LR
   A[浏览器] -->|https 443| B[Nginx + Let's Encrypt]
   B -->|http 127.0.0.1:4317| C[Node server.mjs<br/>PM2 守护]
-  C --> D[api.typesafe.ai]
+  C --> D[api.deepseek.com]
   C --> E[data/question-history.txt]
 ```
 
-每次提交先由 Node 服务调用一次 Jev 做入口属性和活动场景分类。这个请求同时包含 entry、轻量 activity、安全情境和决策画像问题；它不依赖具体地点或动作词表。Node 根据入口属性合成 agenda、emotion、multiple、fact、self_worth、crisis、violence 或 unclear，区分用户本人和他人主体，并把可逆性、财务影响、身体风险和现实必要性画像传给三个角色。需要及时就医但不是自伤、他伤或迫切危险的输入仍可进入议案流程；安全情境升级时直接返回照护状态。只有 agenda 会在本地提取 proposal、context 和 proposalMode，并附带结构化本地时间。随后理性、存续、自我三个独立判断单元并行调用；对“深夜 + 非紧急户外或出行”的高确定性组合，Node 会在最终计票前把理性和存续固定为否。最终票数由 Node 本地计算，至少两票是才通过。入口属性缺失时会退回旧的 entry Choice，避免单次模型响应异常阻断决策。decision.mjs 与 roles.json 按文件修改时间热重载，更新规则后无需重启 Node。
+每次提交先由 Node 服务调用一次 DeepSeek 做入口属性和活动场景分类。这个请求同时包含 entry、轻量 activity、安全情境和决策画像问题；它不依赖具体地点或动作词表。Node 根据入口属性合成 agenda、emotion、multiple、fact、self_worth、crisis、violence 或 unclear，区分用户本人和他人主体，并把可逆性、财务影响、身体风险和现实必要性画像传给三个角色。需要及时就医但不是自伤、他伤或迫切危险的输入仍可进入议案流程；安全情境升级时直接返回照护状态。只有 agenda 会在本地提取 proposal、context 和 proposalMode，并附带结构化本地时间。随后理性、存续、自我三个独立判断单元并行调用；对“深夜 + 非紧急户外或出行”的高确定性组合，Node 会在最终计票前把理性和存续固定为否。最终票数由 Node 本地计算，至少两票是才通过。入口属性缺失时会退回旧的 entry Choice，避免单次模型响应异常阻断决策。decision.mjs 与 roles.json 按文件修改时间热重载，更新规则后无需重启 Node。
 
 ## 前提条件(先做,缺一不可)
 
@@ -31,7 +31,7 @@ cd triad-personal-decision-terminal
 sudo bash deploy/setup.sh triad.example.com your@email.com
 ```
 
-脚本流程:装依赖 → 装 Node 22 → 拉代码 → 生成 `.env.local`(提示你填入 `TYPESAFE_API_KEY`,填好后重跑脚本)→ 跑测试 → PM2 启动 → Nginx 站点 → certbot 签发 HTTPS。
+脚本流程:装依赖 → 装 Node 22 → 拉代码 → 生成 `.env.local`(提示你填入 `DEEPSEEK_API_KEY`,填好后重跑脚本)→ 跑测试 → PM2 启动 → Nginx 站点 → certbot 签发 HTTPS。
 
 脚本会自动适配你实例的系统:Ubuntu/Debian 走 `apt`,Alibaba Cloud Linux 走 `dnf/yum`,Nginx 站点配置也会放到对应目录(`sites-enabled` 或 `conf.d`)。
 
@@ -68,7 +68,7 @@ sudo systemctl reload nginx
 `.env.local` 内容(密钥务必真实,其余按需):
 
 ```bash
-TYPESAFE_API_KEY=你的TypeSafeKey
+DEEPSEEK_API_KEY=你的DeepSeekKey
 PORT=4317
 HOST=127.0.0.1
 PUBLIC_DAILY_LIMIT=23
@@ -124,7 +124,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 .\deploy\setup-windows.ps1 -Domain 你的域名
 ```
 
-首次运行会停在提示处,让你填 `TYPESAFE_API_KEY`:
+首次运行会停在提示处,让你填 `DEEPSEEK_API_KEY`:
 
 ```powershell
 (Get-Content C:\triad\.env.local) -replace 'PASTE_YOUR_KEY_HERE','你的Key' | Set-Content C:\triad\.env.local

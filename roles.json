@@ -1,6 +1,6 @@
 {
   "version": "0.74",
-  "model": "jev-1.13.0",
+  "model": "deepseek-flash",
   "vote_rule": "noul > 0.5 => yes; otherwise no; invalid => error",
   "pass_rule": "at least 2 yes votes",
   "common": {

@@ -10,7 +10,8 @@ const privateKeyRemove=$('#private-key-remove'), dialogState=$('#terminal-dialog
 const units=[...document.querySelectorAll('.unit')];
 const examples=['今天很不开心，我想吃炸鸡，可以吗？','我今晚想一个人待着，但又怕朋友不高兴，应该赴约吗？','我想学画画，周末去上一节体验课，可以吗？','我想周末通宵打完这个游戏。','我想把年终奖拿去投资基金。','周末我想去爬山，但是又担心我没法爬完全程，我还去吗？','他威胁我，但我今晚要不要去见他。','结婚要拿出大部分积蓄，我还结吗'];
 let exampleIndex=0,busy=false,completed=false,booting=true,publicReady=false,publicDailyLimit=0,publicRemaining=null,exampleLoaded=false;
-let privateKey=sessionStorage.getItem('triad-private-key')||'';
+sessionStorage.removeItem('triad-private-key');
+let privateKey=sessionStorage.getItem('triad-deepseek-private-key')||'';
 let historySession=sessionStorage.getItem('triad-history-session')||'';
 if(!historySession){
  historySession=(globalThis.crypto?.randomUUID?.()||`${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replaceAll('-','');
@@ -66,9 +67,9 @@ privateKeyForm.addEventListener('submit',e=>{
  e.preventDefault();const nextKey=privateKeyInput.value.trim();
  if(!nextKey){privateKeyMessage.textContent='请输入你的 Key。';privateKeyInput.focus();return;}
  if(nextKey.length>512){privateKeyMessage.textContent='Key 格式有误，请重新输入。';return;}
- privateKey=nextKey;sessionStorage.setItem('triad-private-key',privateKey);privateKeyMessage.textContent='私人终端已就绪。';renderConnection();accessDialog.close();
+ privateKey=nextKey;sessionStorage.setItem('triad-deepseek-private-key',privateKey);privateKeyMessage.textContent='私人终端已就绪。';renderConnection();accessDialog.close();
 });
-privateKeyRemove.addEventListener('click',()=>{privateKey='';sessionStorage.removeItem('triad-private-key');privateKeyMessage.textContent='已移除私人 Key。';renderConnection();});
+privateKeyRemove.addEventListener('click',()=>{privateKey='';sessionStorage.removeItem('triad-deepseek-private-key');privateKeyMessage.textContent='已移除私人 Key。';renderConnection();});
 input.addEventListener('input',event=>{if(event.isTrusted)exampleLoaded=false;$('#count').textContent=`${input.value.length} / 300`;$('.input-shell').classList.toggle('has-text',input.value.length>0);if(completed)standby();});
 $('#example').addEventListener('click',()=>{if(busy)return;exampleLoaded=true;input.value=examples[exampleIndex++%examples.length];input.dispatchEvent(new Event('input'));input.focus();});
 clear.addEventListener('click',()=>{if(busy)return;exampleLoaded=false;input.value='';input.dispatchEvent(new Event('input'));input.focus();});
@@ -82,7 +83,7 @@ form.addEventListener('submit',async e=>{
  units.forEach(u=>unitState(u,'thinking','判断中'));result('thinking','决议进行中','三个单元正在独立判断。');$('#phase').textContent='EVALUATING';soundEvent('submit');
  const started=performance.now();
  try{
-  const response=await fetch('/api/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,apiKey:privateKey||undefined,historySession,isExample:exampleLoaded}),signal:AbortSignal.timeout(25000)});
+  const response=await fetch('/api/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,provider:'deepseek',apiKey:privateKey||undefined,historySession,isExample:exampleLoaded}),signal:AbortSignal.timeout(25000)});
   const data=await response.json();
   if(!privateKey&&Number.isInteger(data.publicDailyLimit)){publicDailyLimit=data.publicDailyLimit;publicRemaining=data.publicRemaining;renderConnection();}
   if(!response.ok){errorState(data.message||'请稍后重试。');if(data.code==='public_limit_reached'&&!accessDialog.open)accessDialog.showModal();return;}
