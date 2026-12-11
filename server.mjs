@@ -174,6 +174,7 @@ const server = http.createServer(async (req,res) => {
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${requestKey}` },
           body: JSON.stringify({
             model: body.model,
+            thinking: body.thinking,
             messages: [
               { role: 'system', content: instruction + JSON.stringify(body.questions) },
               { role: 'user', content: JSON.stringify(body.state) },
@@ -204,6 +205,7 @@ const server = http.createServer(async (req,res) => {
       };
       const currentTime = timeContext();
       const screeningResult = await callDeepSeek({
+        thinking: { type: 'disabled' },
         model:hotRoles.model,
         state:`${question}\n${currentTime.text}`,
         questions:{ entry:hotScreening.entry, activity:hotScreening.activity, ...hotScreening.semantic },
