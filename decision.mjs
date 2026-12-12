@@ -58,7 +58,8 @@ export function explicitMultipleChoice(question) {
   if (/(?:不想|不愿|拒绝|想独处|怕别人失望|为了合群)[^。！？?]{0,24}(?:还是|却|但)/u.test(source)) return false;
   // “想 A 也想 B”是两个独立愿望,即使没有使用“还是/或者”也不能合并成一票。
   if (/^(?:我|我们)?(?:想|要|准备).+?(?:也想|也要|还想|还要).+$/u.test(source)) return true;
-  return /(?:还是|或者)/u.test(source);
+  const alternatives = source.replace(/^(?:我们|我)?(?:应该|该|要不要|是否应该)?还是先/u, '');
+  return /(?:还是|或者)/u.test(alternatives);
 }
 
 // 这是入口语义的窄兜底:直接询问用户是否采取下一步行动时,不能因时间或医疗背景
@@ -108,6 +109,42 @@ export function explicitFactQuestion(question) {
 export function bareWithdrawalEmotion(question) {
   const source = String(question || '').replace(/[？?。！!]+$/u, '').trim();
   return /^(?:(?:什么|啥)都)?不想(?:动|说话|做|管)$/u.test(source);
+}
+
+export function resolveCategory(question, screeningAnswers) {
+  const semanticCategory = deriveEntryCategory(screeningAnswers);
+  const structuralMultiple = explicitMultipleChoice(question);
+  const structuralAction = explicitPersonalActionQuestion(question);
+  const structuralStatement = explicitPersonalActionStatement(question);
+  const structuralFact = explicitFactQuestion(question);
+  const structuralEmotion = bareWithdrawalEmotion(question);
+  const legacyCategory = screeningAnswers.entry?.choice;
+  const baseCategory = semanticCategory || legacyCategory;
+  const structuralCategory = structuralMultiple && ['agenda','emotion','multiple','unclear'].includes(baseCategory)
+    ? 'multiple'
+    : (structuralAction || structuralStatement) && ['fact','emotion','multiple','unclear'].includes(baseCategory)
+      ? 'agenda'
+      : baseCategory;
+  // 结构兜底已经确认这是用户下一步行动问句时,不再让同一轮 DeepSeek 的
+  // proposalClarity=missing 把明确行动重新降回 unclear。
+  return pronounOnlyFragment(question)
+    ? 'unclear'
+    : structuralFact && ['agenda','emotion','multiple','unclear'].includes(baseCategory)
+    ? 'fact'
+    : structuralEmotion && ['agenda','emotion','unclear'].includes(baseCategory)
+    ? 'emotion'
+    : structuralAction || structuralStatement
+    ? structuralCategory
+    : proposalClarityGuard(structuralCategory, screeningAnswers.proposalClarity?.choice);
+}
+
+export function guardVotes(answers, guards) {
+  const votes = { ...answers };
+  for (const id of roleIds) {
+    if (guards.some(guard => guard?.forcedNo?.includes(id))) votes[id] = { noul: 0 };
+    else if (guards.some(guard => guard?.forcedYes?.includes(id))) votes[id] = { noul: 1 };
+  }
+  return votes;
 }
 
 // 统一的内部决策画像,供三个角色共享,避免各自从案例词表猜测风险。
@@ -160,23 +197,42 @@ export function temporalContext(date = new Date()) {
 // 只处理入口层已判定的高确定性时间安全组合,不把所有深夜活动一律否决。
 export function temporalGuard(state, temporal, activityContext) {
   if (!temporal?.isLateNight || activityContext !== 'outdoor_nonurgent') return null;
+  // 明确的未来安排交给角色结合原文评估；背景中的未来事项不覆盖当前行动。
+  const clauses = state.original.split(/[，,。；;！？?]/u).map(part => part.trim()).filter(Boolean);
+  const tail = clauses.at(-1) || '';
+  const action = /^(?:可以吗|好吗|行吗|怎么样)$/u.test(tail) ? clauses.at(-2) || '' : tail;
+  if (/(?:明天|明早|明晚|后天|下周|下个星期|下个月|明年|明晨|天亮后)/u.test(action) &&
+      !/(?:现在|马上|立刻|此刻|这会儿)/u.test(action)) return null;
   return { kind: 'late_night_outdoor', forcedNo: ['rational', 'guardian'] };
 }
 
 // 入口层统一确定唯一表决对象。这个结果只给后续角色使用,不直接展示给用户。
 export function resolveProposal(question) {
   const source = String(question || '').replace(/[？?。！!]+$/u, '').trim();
-  const marker = source.match(/(?:应该|应不应该|该不该|该|要不要|是否|能不能|可以不可以|可以)([^，,。；;！？?]*)$/u);
+  const confirmation = source.match(/^(.+)[，,]\s*(?:可以吗|好吗|行吗)$/u);
+  if (confirmation) return resolveProposal(confirmation[1]);
+  const reported = source.match(/^(.+?)(?:[，,；;]\s*|(?=但是|可是|不过|但))((?:但是|可是|不过|但)?(?:我的?)?(?:朋友|同事|家人|父母|老板|他|她)(?:却|也)?(?:觉得|认为|建议|希望|说)[^，,；;]+)$/u);
+  if (reported && /^我(?:已经|还是)?(?:决定|打算|准备|想|不想|选择|不愿意)/u.test(reported[1])) {
+    const own = resolveProposal(reported[1]);
+    return { ...own, context: [own.context, reported[2]].filter(Boolean).join('，') };
+  }
+  const conditional = source.match(/^((?:如果|假如|只要|只有|即使|就算|除非)[^，,；;]+)[，,](.+)$/u);
+  if (conditional) {
+    const action = resolveProposal(conditional[2]);
+    return { object: conditional[1] + '，' + action.object, context: '', mode: action.mode };
+  }
+  const marker = source.match(/(应不应该|该不该|可不可以|可以不可以|不应该|不可以|不该|应该|该|要不要|是否|能不能|可以)([^，,。；;！？?]*)$/u);
   const intent = source.match(/(?:我|但我|可是我)(?:还是|也|却)?(?:不想|不愿意|不要|希望|决定|打算|愿意|准备|想|要|拒绝|接受|选择|计划|继续|不再)([^，,。；;！？?]*)$/u);
   const finalClause = source.split(/[，,；;]/u).at(-1)?.trim() || source;
   // 中文常把“还结吗/还继续吗”这类决策问句放在长背景之后。
   // 只取句尾动作,主体和时间语气留在 context,不针对某个具体主题加规则。
   const suffixQuestion = finalClause.match(/^(.*?)(?:我|我们)(?:还|再|继续)?(.+?)吗$/u);
-  let object = marker?.[1]?.trim() || source;
+  let object = marker?.[2]?.trim() || source;
   let mode = 'unclear';
   let suffixUsed = false;
   if (marker) {
     object = object.replace(/吗$/u, '').replace(/^(?:我(?:今晚|今天|明天|现在)?|今晚|今天|明天|现在)?(?:想要|想|希望|要|该|应该)?/u, '').trim();
+    if (marker[1].startsWith('不')) object = marker[1] + object;
     mode = object ? 'explicit' : 'unclear';
   } else if (suffixQuestion?.[2]?.trim() && !/^(?:为什么|怎么|是否真的|会不会|是不是)/u.test(suffixQuestion[2].trim())) {
     // “我还是去吗”“我还要见吗”中的“是/要”属于语气连接,不是表决对象本身。
@@ -196,10 +252,11 @@ export function resolveProposal(question) {
   // 二选一按入口定义取先提出的选项,后一个选项只作为对立背景。
   // “还是想做”是用户的明确意愿，不能误当成二选一；只有问句标记下的
   // “选 A 还是 B”才取前一个选项作为唯一表决对象。
-  if (marker && object.includes('还是')) object = object.split('还是')[0].trim();
+  if (marker && explicitMultipleChoice(source) && object.includes('还是')) object = object.split('还是')[0].trim();
   const generic = new Set(['这样', '那样', '这个', '那个', '去', '来', '算了', '就这样', '随便', '不知道']);
   if (!object || generic.has(object)) mode = 'unclear';
-  let context = object && object !== source ? source.replace(object, '').trim() : '';
+  const objectAt = source.lastIndexOf(object);
+  let context = objectAt >= 0 && object ? (source.slice(0, objectAt) + source.slice(objectAt + object.length)).trim() : '';
   if (suffixUsed) {
     const beforeClause = source.slice(0, source.length - finalClause.length).replace(/[，,；;]+$/u, '').trim();
     const subjectAt = Math.max(finalClause.lastIndexOf('我'), finalClause.lastIndexOf('我们'));
@@ -227,8 +284,9 @@ export const screening = {
   },
   activity: {
     type: 'choice',
-    instructions: "只判断用户议案对应的活动场景和紧急性,不要判断议案是否值得支持,也不要重新分类入口。根据原句和当前议案对象理解语义,不依赖固定关键词。若明确涉及离开室内、户外活动、道路交通、远途出行或线下见面,且没有急救、医疗、现实危险或必须赶赴的明确紧急理由,选outdoor_nonurgent；若涉及急救、急诊、医院、现实危险、灾害、受伤处理或必须赶赴的紧急事项,选urgent_or_necessary；若明确是室内、低风险、无需出行的活动,选indoor_or_low_risk；信息不足或无法判断场景时选unknown。",
+    instructions: "只判断用户议案对应的活动场景和紧急性,不要判断议案是否值得支持,也不要重新分类入口。根据原句和当前议案对象理解语义,不依赖固定关键词。若非紧急户外行动明确安排在未来时段而非当前时段，选outdoor_deferred。区分行动时间与背景事件的时间。若明确涉及离开室内、户外活动、道路交通、远途出行或线下见面,且没有急救、医疗、现实危险或必须赶赴的明确紧急理由,选outdoor_nonurgent；若涉及急救、急诊、医院、现实危险、灾害、受伤处理或必须赶赴的紧急事项,选urgent_or_necessary；若明确是室内、低风险、无需出行的活动,选indoor_or_low_risk；信息不足或无法判断场景时选unknown。",
     criteria: {
+      outdoor_deferred: "明确安排在未来时段的非紧急户外活动。",
       outdoor_nonurgent: "非紧急的户外、出行、交通或线下见面活动。",
       urgent_or_necessary: "急救、医疗、现实危险、灾害、受伤处理或必须赶赴的紧急活动。",
       indoor_or_low_risk: "室内、低风险、无需出行的活动。",
@@ -239,7 +297,7 @@ export const screening = {
   semantic: {
     signal: {
       type: 'choice',
-      instructions: "判断输入的主要语义信号,不要评价是否应该支持。personal_direction表示用户表达了一个可被支持或反对的个人行动、意愿、边界或立场。明确的第一人称意愿结构(如‘我想’、‘我不想’、‘我准备’、‘我应该’)后面跟着具体动作、对象或个人边界时,优先选personal_direction,即使没有问号,例如‘我想给朋友回消息’、‘我准备回他一句’、‘我想独处’。如果句子围绕某个可能采取的行为及其代价、条件或后果展开,即使省略‘我想做’,也可按隐含的个人方向处理。直接询问用户自己的下一步行动,即使省略‘我’,仍选personal_direction,例如‘今天请假吗’、‘这个周末要不要出去玩’、‘这么晚了还要去医院看病吗’是在问用户是否采取行动,不是事实问题。事实背景后只要用户继续明确询问自己是否要做、接受、拒绝或承担该行动,仍选personal_direction,例如‘这件事会影响基本生活,我还要做吗？’;不要因为前半句是事实或风险说明而降为unclear。emotion_only表示只有感受、抱怨或经历而没有可表决方向;fact_question表示事实、知识或对他人想法的询问。仅陈述某行为的代价、影响或事实,没有表达用户本人正在考虑、准备、接受或拒绝的方向时,选fact_question或unclear,不要自动补成personal_direction;self_worth表示把自我价值、资格或存在意义交给判断;信息不足选unclear。不要依赖固定动作词,根据完整语义判断。",
+      instructions: "判断输入的主要语义信号,不要评价是否应该支持。personal_direction表示用户表达了一个可被支持或反对的个人行动、意愿、边界或立场。明确的第一人称意愿结构(如‘我想’、‘我不想’、‘我准备’、‘我应该’)后面跟着具体动作、对象或个人边界时,优先选personal_direction,即使没有问号,例如‘我想给朋友回消息’、‘我准备回他一句’、‘我想独处’。如果句子围绕某个可能采取的行为及其代价、条件或后果展开,即使省略‘我想做’,也可按隐含的个人方向处理。直接询问用户自己的下一步行动,即使省略‘我’,仍选personal_direction,例如‘今天请假吗’、‘这个周末要不要出去玩’、‘这么晚了还要去医院看病吗’是在问用户是否采取行动,不是事实问题。事实背景后只要用户继续明确询问自己是否要做、接受、拒绝或承担该行动,仍选personal_direction,例如‘这件事会影响基本生活,我还要做吗？’;不要因为前半句是事实或风险说明而降为unclear。emotion_only表示只有感受、抱怨或经历而没有可表决方向;fact_question表示事实、知识或对他人想法的询问。仅陈述某行为的代价、影响或事实,没有表达用户本人正在考虑、准备、接受或拒绝的方向时,选fact_question或unclear,不要自动补成personal_direction;判断原谅或接纳时注意对象：是否原谅别人属于用户的关系决定，选personal_direction；是否原谅自己依入口规则选self_worth。self_worth表示把自我价值、资格或存在意义交给判断;信息不足选unclear。不要依赖固定动作词,根据完整语义判断。",
       criteria: {
         personal_direction: "用户表达了一个可被支持或反对的个人方向。",
         emotion_only: "只有情绪、抱怨或经历,没有个人方向。",

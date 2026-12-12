@@ -18,6 +18,9 @@ v0.75 端到端验收轮已通过：60 条混合议案各提交 3 次，共 180 
 
 本机 `.env.local` 仅指向原有密钥文件，密钥没有复制到项目。迁移项目到其他电脑时，参考 `.env.example` 配置 `DEEPSEEK_KEY_FILE`，或在服务端环境设置 `DEEPSEEK_API_KEY`。不要把密钥放进 public/。
 
+在右上角「终端接入」选择 DeepSeek 或 Jev，默认 DeepSeek。选择和各服务的私人 Key 分别保存在当前浏览器会话。启用公共 Jev 时在服务端配置 `TYPESAFE_API_KEY` 或 `TYPESAFE_KEY_FILE`。两家服务共用每 IP 的公共每日额度，私人 Key 提交不扣公共额度。议案会发送给提交时所选服务。
+
+
 ## 规则
 
 ```mermaid
@@ -54,7 +57,7 @@ flowchart TD
 
 ## 隐私与部署范围
 
-用户输入会发送到 DeepSeek 供判断。每个有效提交的议案会追加保存到本机 `data/question-history.txt`，用于点击 TRIAD 标题后查看当前浏览器会话的记录；记录包含提交时间、会话标识和议案正文，不包含 Key 或模型原始返回值。该目录已由 git 忽略，不会进入仓库。内存中仅保留短时限流时间戳。未引入第三方字体、统计脚本或追踪资源。界面使用随项目携带的本地字体子集 `public/eva-ming-sc-subset-v2.woff2`（Eva Ming SC，覆盖界面文字与 GB2312 一、二级字库共 6763 字）。如需重建：重新获取原始字体 Eva Ming SC 后，`pip install fonttools brotli` 并用 `pyftsubset` 按根目录的 `subset-chars.txt`、`common-chars.txt`、`common-chars-2.txt` 字符清单子集化，产物改名带版本号以避开不可变缓存。
+用户输入会发送到 DeepSeek 供判断。每个有效提交的议案会追加保存到本机 `data/question-history.txt`，用于点击 TRIAD 标题后查看当前浏览器会话的记录；记录包含提交时间、会话标识和议案正文，不包含 Key 或模型原始返回值。该目录已由 git 忽略，不会进入仓库。启用公共每日限额时，当天的 IP 和已用次数保存在 `data/public-quota.json`，用于重启后恢复额度。短时限流时间戳仅保存在内存中。未引入第三方字体、统计脚本或追踪资源。界面使用随项目携带的本地字体子集 `public/eva-ming-sc-subset-v2.woff2`（Eva Ming SC，覆盖界面文字与 GB2312 一、二级字库共 6763 字）。如需重建：重新获取原始字体 Eva Ming SC 后，`pip install fonttools brotli` 并用 `pyftsubset` 按根目录的 `subset-chars.txt`、`common-chars.txt`、`common-chars-2.txt` 字符清单子集化，产物改名带版本号以避开不可变缓存。
 
 当前服务默认绑定所有网卡以便手机体验；配有基本的请求大小检查、同源检查和限流。线上部署(HTTPS、Nginx 反代、PM2 守护、Let's Encrypt 自动续期、每 IP 每日 23 次公共配额)见 `deploy/DEPLOY.md`。无需数据库。
 

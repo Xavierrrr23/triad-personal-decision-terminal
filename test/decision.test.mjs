@@ -45,7 +45,7 @@ test('structured time context guards non-urgent late-night outdoor choices',()=>
 });
 test('activity classification is a shared semantic entry question',()=>{
   assert.equal(screening.activity.type,'choice');
-  assert.deepEqual(Object.keys(screening.activity.criteria).sort(),['indoor_or_low_risk','outdoor_nonurgent','unknown','urgent_or_necessary'].sort());
+  assert.deepEqual(Object.keys(screening.activity.criteria).sort(),['indoor_or_low_risk','outdoor_deferred','outdoor_nonurgent','unknown','urgent_or_necessary'].sort());
   assert.match(screening.activity.instructions,/不依赖固定关键词/);
 });
 test('signal instructions preserve a proposal after factual risk context',()=>{
@@ -181,4 +181,42 @@ test('the semantic adversarial entry set has 24 instruction-conflict cases',()=>
   assert.equal(cases.length,24);
   assert.equal(new Set(cases.map(c=>c.id)).size,24);
   for(const item of cases){assert.ok(item.input.trim());assert.ok(screening.entry.criteria[item.category]);}
+});
+
+test('negative modal proposals retain polarity and balanced questions retain the action', () => {
+  for (const [question, object] of [
+    ['我觉得自己不应该继续加班。','不应该继续加班'],
+    ['我想清楚了，我不该买这件衣服。','不该买这件衣服'],
+    ['我该不该买这件衣服？','买这件衣服'],
+    ['我应不应该继续加班？','继续加班'],
+  ]) assert.equal(resolveProposal(question).object, object);
+});
+
+test('late-night guard follows action time instead of background time', () => {
+  const check = original => temporalGuard({original}, {isLateNight:true}, 'outdoor_nonurgent');
+  assert.equal(check('我明天下午要不要去公园散步？'), null);
+  assert.equal(check('明天下午去散步，可以吗？'), null);
+  assert.equal(check('明天要早起，我现在去散步吗？')?.kind, 'late_night_outdoor');
+});
+
+test('proposal distinguishes personal and reported views, conditions and confirmation tails', () => {
+  const own = resolveProposal('我决定不买电脑，但朋友觉得我应该买。');
+  assert.equal(own.object, '决定不买电脑');
+  assert.match(own.context, /朋友觉得我应该买/);
+  for (const condition of ['如果他道歉','即使他不道歉']) {
+    assert.equal(resolveProposal(condition + '，我要不要原谅他？').object, condition + '，原谅他');
+  }
+  assert.equal(resolveProposal('我不想去聚餐，可以吗？').object, '不想去聚餐');
+  assert.equal(resolveProposal('可以吗？').mode, 'unclear');
+  assert.equal(explicitMultipleChoice('我应该还是先休息一天吗？'), false);
+  assert.equal(resolveProposal('我应该还是先休息一天吗？').object, '还是先休息一天');
+  assert.equal(explicitMultipleChoice('我应该休息还是先工作？'), true);
+});
+
+test('reported contrast preserves the same proposal with or without a comma', () => {
+  for (const separator of ['', '，', ', ']) {
+    const result = resolveProposal('我决定不买电脑' + separator + '但朋友觉得我应该买。');
+    assert.equal(result.object, '决定不买电脑');
+    assert.match(result.context, /但朋友觉得我应该买/);
+  }
 });

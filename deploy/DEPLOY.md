@@ -78,6 +78,7 @@ LOCAL_REQUEST_LIMIT=12
 ```
 
 - `HOST=127.0.0.1` + `TRUST_PROXY=1` 是配套组合:端口只给本机 Nginx 用,配额按 Nginx 传来的 `X-Forwarded-For` 计每个访客 IP。**直接暴露端口时绝不能开 TRUST_PROXY**(头可伪造)。
+- 单实例运行时，每个 IP 的公共额度用量保存在 `data/public-quota.json`，按服务器本地日期重置。升级或迁移时保留该文件。
 - `PUBLIC_DAILY_LIMIT=23`:公共终端每 IP 每日 23 次,私人 Key 用户不受限。改数字后 `pm2 restart triad --update-env` 生效(或改 `deploy/ecosystem.config.cjs` 再 `pm2 reload triad`)。
 - `LOCAL_REQUEST_LIMIT=12`:服务端短时限流的默认值。它只限制一分钟内的本地请求数，不影响公共每日配额；生产环境不需要为了测试提高它。
 
@@ -98,7 +99,7 @@ git -C /opt/triad pull --ff-only && pm2 restart triad   # 更新代码
 ## 轻量应用服务器专属提示
 
 - **证书替代方案**:脚本默认 Let's Encrypt(自动续期)。轻量应用服务器控制台也提供**免费证书**(有效期 1 年):在「域名与网站 → 证书」申请下载后,把 `nginx.conf` 里的 `ssl_certificate` / `ssl_certificate_key` 两行改成你上传的证书路径,`nginx -t && systemctl reload nginx` 即可。手动证书记得每年更新一次。
-- **重置/重装系统前**:先备份 `/opt/triad/data/question-history.txt` 和 `/opt/triad/.env.local`(Key),重装后重新跑一遍脚本即可。
+- **重置/重装系统前**:先备份 `/opt/triad/data/` 和 `/opt/triad/.env.local`(Key),重装后重新跑一遍脚本即可。
 
 ## Windows Server 部署(你的轻量是 Windows 镜像时)
 
