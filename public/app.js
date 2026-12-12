@@ -11,7 +11,20 @@ const units=[...document.querySelectorAll('.unit')];
 const examples=['今天很不开心，我想吃炸鸡，可以吗？','我今晚想一个人待着，但又怕朋友不高兴，应该赴约吗？','我想学画画，周末去上一节体验课，可以吗？','我想周末通宵打完这个游戏。','我想把年终奖拿去投资基金。','周末我想去爬山，但是又担心我没法爬完全程，我还去吗？','他威胁我，但我今晚要不要去见他。','结婚要拿出大部分积蓄，我还结吗'];
 let exampleIndex=0,busy=false,completed=false,booting=true,publicReady=false,publicDailyLimit=0,publicRemaining=null,exampleLoaded=false;
 sessionStorage.removeItem('triad-private-key');
-let privateKey=sessionStorage.getItem('triad-deepseek-private-key')||'';
+const providerSelect=$('#decision-provider');
+let provider=sessionStorage.getItem('triad-provider')==='jev'?'jev':'deepseek';
+let availability={};
+const keySlot=()=>`triad-${provider}-private-key`;
+let privateKey=sessionStorage.getItem(keySlot())||'';
+providerSelect.value=provider;
+providerSelect.addEventListener('change',()=>{
+ provider=providerSelect.value;
+ sessionStorage.setItem('triad-provider',provider);
+ privateKey=sessionStorage.getItem(keySlot())||'';
+ privateKeyInput.value='';
+ privateKeyMessage.textContent='';
+ renderConnection();
+});
 let historySession=sessionStorage.getItem('triad-history-session')||'';
 if(!historySession){
  historySession=(globalThis.crypto?.randomUUID?.()||`${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replaceAll('-','');
@@ -25,8 +38,12 @@ const entryCopy={emotion:{stamp:'A FEELING',phase:'EMOTION FOUND'},multiple:{sta
 function result(state,title,detail,symbol='—'){const titleEl=$('#result-title');$('#verdict').dataset.state=state;titleEl.textContent=title;if(state==='standby'){const cursor=document.createElement('span');cursor.className='tiny-cursor';cursor.setAttribute('aria-hidden','true');cursor.textContent='_';titleEl.append(cursor);}$('#result-detail').textContent=detail;$('#result-symbol').textContent=symbol;$('#verdict-stamp').textContent=stampText[state]||'';$('#verdict').classList.remove('care-mode');}
 function standby(){units.forEach(u=>unitState(u,'standby','待命'));result('standby','等待议案','三个单元已就绪，等待提交议案。');$('#phase').textContent='AWAITING INPUT';completed=false;}
 function renderConnection(){
+ const label=provider==='jev'?'Jev':'DeepSeek';
+ publicReady=Boolean(availability[provider]);
+ $('#private-key-label').textContent=`输入你的 ${label} Key`;
+ $('#provider-key-link').href=provider==='jev'?'https://console.typesafe.ai/':'https://platform.deepseek.com/api_keys';
  const privateReady=Boolean(privateKey);
- connection.textContent=privateReady?'私人终端已就绪':publicReady?'公共终端已就绪':'公共终端未就绪';
+ connection.textContent=label+' · '+(privateReady?'私人终端已就绪':publicReady?'公共终端已就绪':'公共终端未就绪');
  connectionQuota.textContent=privateReady?'':publicReady?`· 今日剩余次数 ${publicDailyLimit?`${publicRemaining}/${publicDailyLimit}`:'∞'}`:'';
  access.dataset.ready=String(privateReady||publicReady);
  access.dataset.private=String(privateReady);
@@ -67,9 +84,9 @@ privateKeyForm.addEventListener('submit',e=>{
  e.preventDefault();const nextKey=privateKeyInput.value.trim();
  if(!nextKey){privateKeyMessage.textContent='请输入你的 Key。';privateKeyInput.focus();return;}
  if(nextKey.length>512){privateKeyMessage.textContent='Key 格式有误，请重新输入。';return;}
- privateKey=nextKey;sessionStorage.setItem('triad-deepseek-private-key',privateKey);privateKeyMessage.textContent='私人终端已就绪。';renderConnection();accessDialog.close();
+ privateKey=nextKey;sessionStorage.setItem(keySlot(),privateKey);privateKeyMessage.textContent='私人终端已就绪。';renderConnection();accessDialog.close();
 });
-privateKeyRemove.addEventListener('click',()=>{privateKey='';sessionStorage.removeItem('triad-deepseek-private-key');privateKeyMessage.textContent='已移除私人 Key。';renderConnection();});
+privateKeyRemove.addEventListener('click',()=>{privateKey='';sessionStorage.removeItem(keySlot());privateKeyMessage.textContent='已移除私人 Key。';renderConnection();});
 input.addEventListener('input',event=>{if(event.isTrusted)exampleLoaded=false;$('#count').textContent=`${input.value.length} / 300`;$('.input-shell').classList.toggle('has-text',input.value.length>0);if(completed)standby();});
 $('#example').addEventListener('click',()=>{if(busy)return;exampleLoaded=true;input.value=examples[exampleIndex++%examples.length];input.dispatchEvent(new Event('input'));input.focus();});
 clear.addEventListener('click',()=>{if(busy)return;exampleLoaded=false;input.value='';input.dispatchEvent(new Event('input'));input.focus();});
@@ -82,10 +99,11 @@ form.addEventListener('submit',async e=>{
  busy=true;completed=false;submit.disabled=true;clear.disabled=true;input.readOnly=true;$('#example').disabled=true;input.blur();form.setAttribute('aria-busy','true');
  units.forEach(u=>unitState(u,'thinking','判断中'));result('thinking','决议进行中','三个单元正在独立判断。');$('#phase').textContent='EVALUATING';soundEvent('submit');
  const started=performance.now();
+ const submissionKey=privateKey;
  try{
-  const response=await fetch('/api/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,provider:'deepseek',apiKey:privateKey||undefined,historySession,isExample:exampleLoaded}),signal:AbortSignal.timeout(25000)});
+  const response=await fetch('/api/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,provider,apiKey:submissionKey||undefined,historySession,isExample:exampleLoaded}),signal:AbortSignal.timeout(25000)});
   const data=await response.json();
-  if(!privateKey&&Number.isInteger(data.publicDailyLimit)){publicDailyLimit=data.publicDailyLimit;publicRemaining=data.publicRemaining;renderConnection();}
+  if(!submissionKey&&Number.isInteger(data.publicDailyLimit)){publicDailyLimit=data.publicDailyLimit;publicRemaining=data.publicRemaining;renderConnection();}
   if(!response.ok){errorState(data.message||'请稍后重试。');if(data.code==='public_limit_reached'&&!accessDialog.open)accessDialog.showModal();return;}
   if(data.status==='invalid'||data.status==='care'){
     if(!reduced())await sleep(Math.max(0,650-(performance.now()-started)));
@@ -107,7 +125,7 @@ form.addEventListener('submit',async e=>{
 $('#crt-toggle').addEventListener('click',()=>{const on=document.documentElement.dataset.crt!=='on';document.documentElement.dataset.crt=on?'on':'off';$('#crt-toggle').setAttribute('aria-pressed',String(on));$('#crt-toggle').setAttribute('aria-label',on?'关闭 CRT 屏幕效果':'开启 CRT 屏幕效果');$('#crt-status').textContent=on?'ON':'OFF';});
 function tick(){$('#clock').textContent=new Date().toLocaleTimeString('en-GB',{hour12:false});}tick();setInterval(tick,1000);
 const terminalIdEl=$('#terminal-id');if(terminalIdEl&&terminalIdEl.dataset.id)terminalIdEl.textContent=terminalIdEl.dataset.id;
-fetch('/api/health').then(r=>r.json()).then(data=>{publicReady=Boolean(data.configured);publicDailyLimit=Number(data.publicDailyLimit)||0;publicRemaining=Number.isInteger(data.publicRemaining)?data.publicRemaining:null;renderConnection();}).catch(()=>{publicReady=false;connection.textContent=privateKey?'私人终端已就绪':'公共终端连接中断';connectionQuota.textContent='';access.dataset.ready=String(Boolean(privateKey));});
+fetch('/api/health').then(r=>r.json()).then(data=>{availability=data.providers||{deepseek:data.configured};publicDailyLimit=Number(data.publicDailyLimit)||0;publicRemaining=Number.isInteger(data.publicRemaining)?data.publicRemaining:null;renderConnection();}).catch(()=>{publicReady=false;connection.textContent=privateKey?'私人终端已就绪':'公共终端连接中断';connectionQuota.textContent='';access.dataset.ready=String(Boolean(privateKey));});
 
 // Center short input vertically; wrapped text can use the existing two-line space.
 function fitAgendaText(){
@@ -130,3 +148,5 @@ async function startBoot(){
  setTimeout(()=>bootSequence.remove(),420);
 }
 startBoot();
+
+renderConnection();

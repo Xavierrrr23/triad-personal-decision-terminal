@@ -78,8 +78,10 @@
     <div class="terminal-dialog__frame">
       <div class="terminal-dialog__header"><div><span class="terminal-dialog__eyebrow">TERMINAL ACCESS</span><h2 id="terminal-dialog-title">私人终端</h2></div><button id="terminal-dialog-close" type="button" aria-label="关闭终端设置">×</button></div>
       <p class="terminal-dialog__state" id="terminal-dialog-state">正在检查公共终端。</p>
+      <label for="decision-provider">判断服务</label>
+      <select id="decision-provider"><option value="deepseek">DeepSeek</option><option value="jev">Jev</option></select>
       <form id="private-key-form" novalidate>
-        <div class="terminal-dialog__key-label"><label for="private-key">输入你的 DeepSeek Key</label><a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取 Key <span aria-hidden="true">↗</span></a></div>
+        <div class="terminal-dialog__key-label"><label for="private-key" id="private-key-label">输入你的 DeepSeek Key</label><a id="provider-key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取 Key <span aria-hidden="true">↗</span></a></div>
         <input id="private-key" name="private-key" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="粘贴你的 Key">
         <p class="terminal-dialog__hint">你的Key仅保留在本地浏览器会话中，用于你的这一次连接。</p>
         <p class="terminal-dialog__message" id="private-key-message" aria-live="polite"></p>
