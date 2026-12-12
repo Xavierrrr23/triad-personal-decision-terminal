@@ -28,7 +28,7 @@
         </ol>
       </div>
     </section>
-    <div class="hardware-top"><span>PERSONAL TERMINAL / <span id="terminal-id">001</span></span><button class="terminal-access live-indicator" id="terminal-access" type="button" aria-haspopup="dialog" aria-controls="terminal-dialog"><i></i><span id="connection">正在连接</span><span class="terminal-quota" id="connection-quota"></span></button></div>
+    <div class="hardware-top"><span>PERSONAL TERMINAL / <span id="terminal-id">001</span></span><button class="terminal-access live-indicator" id="terminal-access" type="button" aria-haspopup="dialog" aria-controls="terminal-dialog"><i></i><span class="provider-icon" id="connection-provider" role="img" aria-label="DeepSeek"></span><span id="connection">正在连接</span><span class="terminal-quota" id="connection-quota"></span></button></div>
     <header class="masthead">
       <button class="wordmark history-trigger" id="history-trigger" type="button" aria-haspopup="dialog" aria-controls="history-dialog" aria-label="查看议案记录">TRIAD<span class="cursor-block" aria-hidden="true"></span></button>
       <div class="product-name"><span>超高速</span><h1>即时决策终端</h1></div>
@@ -76,16 +76,19 @@
   <div class="outside-note" aria-hidden="true">A LITTLE CERTAINTY IN AN UNCERTAIN WORLD.</div>
   <dialog class="terminal-dialog" id="terminal-dialog" aria-labelledby="terminal-dialog-title">
     <div class="terminal-dialog__frame">
-      <div class="terminal-dialog__header"><div><span class="terminal-dialog__eyebrow">TERMINAL ACCESS</span><h2 id="terminal-dialog-title">私人终端</h2></div><button id="terminal-dialog-close" type="button" aria-label="关闭终端设置">×</button></div>
-      <p class="terminal-dialog__state" id="terminal-dialog-state">正在检查公共终端。</p>
-      <label for="decision-provider">判断服务</label>
-      <select id="decision-provider"><option value="deepseek">DeepSeek</option><option value="jev">Jev</option></select>
+      <div class="terminal-dialog__header"><div><span class="terminal-dialog__eyebrow">TERMINAL ACCESS</span><h2 id="terminal-dialog-title">终端设置</h2></div><button id="terminal-dialog-close" type="button" aria-label="关闭终端设置">×</button></div>
+      <p class="terminal-dialog__hint">选择判断终端，立即生效。</p>
+      <div class="provider-picker" role="group" aria-label="判断终端">
+        <button type="button" class="provider-choice" data-provider="deepseek" aria-label="DeepSeek" title="DeepSeek" aria-pressed="true"><span class="provider-icon" aria-hidden="true"></span></button>
+        <button type="button" class="provider-choice" data-provider="jev" aria-label="Jev" title="Jev" aria-pressed="false"><span class="provider-icon" aria-hidden="true"></span></button>
+      </div>
+      <p class="terminal-dialog__state" id="terminal-dialog-state" aria-live="polite">正在检查公共终端。</p>
       <form id="private-key-form" novalidate>
-        <div class="terminal-dialog__key-label"><label for="private-key" id="private-key-label">输入你的 DeepSeek Key</label><a id="provider-key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取 Key <span aria-hidden="true">↗</span></a></div>
+        <div class="terminal-dialog__key-label"><label for="private-key" id="private-key-label">私人 DeepSeek Key（可选）</label><a id="provider-key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取 Key <span aria-hidden="true">↗</span></a></div>
         <input id="private-key" name="private-key" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="粘贴你的 Key">
-        <p class="terminal-dialog__hint">你的Key仅保留在本地浏览器会话中，用于你的这一次连接。</p>
+        <p class="terminal-dialog__hint">填写后使用你自己的额度。Key 仅保留在当前浏览器会话中。</p>
         <p class="terminal-dialog__message" id="private-key-message" aria-live="polite"></p>
-        <div class="terminal-dialog__actions"><button class="terminal-dialog__save" type="submit">启用私人终端 <span aria-hidden="true">↗</span></button><button class="terminal-dialog__remove" id="private-key-remove" type="button" hidden>移除私人 Key</button></div>
+        <div class="terminal-dialog__actions"><button class="terminal-dialog__save" type="submit">使用私人 Key <span aria-hidden="true">↗</span></button><button class="terminal-dialog__remove" id="private-key-remove" type="button" hidden>移除私人 Key</button></div>
       </form>
     </div>
   </dialog>

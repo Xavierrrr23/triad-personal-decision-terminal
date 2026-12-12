@@ -11,20 +11,20 @@ const units=[...document.querySelectorAll('.unit')];
 const examples=['今天很不开心，我想吃炸鸡，可以吗？','我今晚想一个人待着，但又怕朋友不高兴，应该赴约吗？','我想学画画，周末去上一节体验课，可以吗？','我想周末通宵打完这个游戏。','我想把年终奖拿去投资基金。','周末我想去爬山，但是又担心我没法爬完全程，我还去吗？','他威胁我，但我今晚要不要去见他。','结婚要拿出大部分积蓄，我还结吗'];
 let exampleIndex=0,busy=false,completed=false,booting=true,publicReady=false,publicDailyLimit=0,publicRemaining=null,exampleLoaded=false;
 sessionStorage.removeItem('triad-private-key');
-const providerSelect=$('#decision-provider');
+const providerButtons=[...document.querySelectorAll('.provider-choice')];
+const connectionProvider=$('#connection-provider');
 let provider=sessionStorage.getItem('triad-provider')==='jev'?'jev':'deepseek';
 let availability={};
 const keySlot=()=>`triad-${provider}-private-key`;
 let privateKey=sessionStorage.getItem(keySlot())||'';
-providerSelect.value=provider;
-providerSelect.addEventListener('change',()=>{
- provider=providerSelect.value;
+providerButtons.forEach(button=>button.addEventListener('click',()=>{
+ provider=button.dataset.provider;
  sessionStorage.setItem('triad-provider',provider);
  privateKey=sessionStorage.getItem(keySlot())||'';
  privateKeyInput.value='';
  privateKeyMessage.textContent='';
  renderConnection();
-});
+}));
 let historySession=sessionStorage.getItem('triad-history-session')||'';
 if(!historySession){
  historySession=(globalThis.crypto?.randomUUID?.()||`${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replaceAll('-','');
@@ -40,17 +40,21 @@ function standby(){units.forEach(u=>unitState(u,'standby','待命'));result('sta
 function renderConnection(){
  const label=provider==='jev'?'Jev':'DeepSeek';
  publicReady=Boolean(availability[provider]);
- $('#private-key-label').textContent=`输入你的 ${label} Key`;
+ $('#private-key-label').textContent=`私人 ${label} Key（可选）`;
  $('#provider-key-link').href=provider==='jev'?'https://console.typesafe.ai/':'https://platform.deepseek.com/api_keys';
  const privateReady=Boolean(privateKey);
- connection.textContent=label+' · '+(privateReady?'私人终端已就绪':publicReady?'公共终端已就绪':'公共终端未就绪');
+ connectionProvider.dataset.provider=provider;
+ connectionProvider.setAttribute('aria-label',label);
+ connectionProvider.title=label;
+ providerButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.provider===provider)));
+ connection.textContent=(privateReady?'私人终端已就绪':publicReady?'公共终端已就绪':'公共终端未就绪');
  connectionQuota.textContent=privateReady?'':publicReady?`· 今日剩余次数 ${publicDailyLimit?`${publicRemaining}/${publicDailyLimit}`:'∞'}`:'';
  access.dataset.ready=String(privateReady||publicReady);
  access.dataset.private=String(privateReady);
- dialogState.textContent=privateReady?'私人终端已就绪。你的 Key 仅保留在当前浏览器会话中。':publicReady?`公共终端已就绪。${publicDailyLimit?`今日剩余 ${publicRemaining}/${publicDailyLimit} 次。`:'当前不限次数。'} 你也可以启用自己的私人终端。`:'公共终端尚未就绪。启用自己的私人终端后即可提交议案。';
+ dialogState.textContent=label+' · '+(privateReady?'私人终端已就绪。你的 Key 仅保留在当前浏览器会话中。':publicReady?`公共终端已就绪。${publicDailyLimit?`今日剩余 ${publicRemaining}/${publicDailyLimit} 次。`:'当前不限次数。'} 关闭窗口即可使用。`:'当前服务未开放公共终端。可填写私人 Key，或选择其他服务。');
  privateKeyRemove.hidden=!privateReady;
 }
-access.addEventListener('click',()=>{privateKeyMessage.textContent='';privateKeyInput.value='';accessDialog.showModal();privateKeyInput.focus();});
+access.addEventListener('click',()=>{privateKeyMessage.textContent='';privateKeyInput.value='';accessDialog.showModal();});
 $('#terminal-dialog-close').addEventListener('click',()=>accessDialog.close());
 accessDialog.addEventListener('click',e=>{if(e.target===accessDialog)accessDialog.close();});
 function historyStatus(message){const item=document.createElement('li');item.className='history-list__status';item.textContent=message;historyList.replaceChildren(item);}
